@@ -1,0 +1,28 @@
+[package]
+name = "hermitix-mist-client"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# GUI：GTK4（gtk4-rs；2026-12-08 用户 CR：客户端框架由 gpui 回归 GTK4，单窗模型）
+gtk4 = "0.9"
+# HTTP 客户端（01 §6.2：reqwest；blocking 特性供 GTK 主线程同步调用，异步化随传输队列演进）
+reqwest = { version = "0.13.5", features = ["blocking", "json"] }
+# mDNS 服务发现（01 §6.3：mdns-sd 客户端位）
+mdns-sd = "0.22.1"
+# 配置/序列化
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+# 上传链路本地 SHA-256（16KB 流式，21 §三 A1）
+sha2 = "0.10"
+# 断点续传位图 Base64 解码（TASK-029）
+base64 = "0.22"
+# F3.1 G-D05：zip 包完整性校验（空 zip/无有效条目拒绝）
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+toml = "1.2.3"
+anyhow = "1.0.105"
+dirs = "7.0.0"
+
+[profile.release]
+# GUI 应用 release 构建默认优化档（调试信息保留 symbol 供崩溃定位）
+debug = false

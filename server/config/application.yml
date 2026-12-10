@@ -1,0 +1,73 @@
+# hermitix-mist 服务端配置模板（M0）
+# 口径：全部键名登记于 01-架构设计 §11.5；值一律来自本文件或环境变量覆盖（env 优先），代码不写死、缺必填启动显式失败。
+# 凭证类（mysql.password / rustfs.ak / rustfs.sk）仅经环境变量注入，禁止写入版本库。
+
+server:
+  host: ${MIST_SERVER_HOST:0.0.0.0}
+  port: ${MIST_SERVER_PORT:8760}
+  heartbeat-interval: ${MIST_HEARTBEAT_INTERVAL:30}
+
+mdns:
+  txt:
+    instance: ${MIST_MDNS_INSTANCE:hermitix-mist-dev}
+
+lock:
+  expire-hours: ${MIST_LOCK_EXPIRE_HOURS:8}
+
+upload:
+  chunk-size: ${MIST_UPLOAD_CHUNK_SIZE:8388608}
+  max-file-size: ${MIST_UPLOAD_MAX_FILE_SIZE:5368709120}
+  task-expire-hours: ${MIST_UPLOAD_TASK_EXPIRE_HOURS:24}
+  temp-dir: ${MIST_UPLOAD_TEMP_DIR:./data/tmp}
+
+export:
+  # 导出分批拉取大小（行/批；流式写出不全量进内存——需求「大数据量治理」条）
+  batch-size: ${MIST_EXPORT_BATCH_SIZE:1000}
+  # 导出产物目录（临时目录，超期由 F6.5 清理任务回收）
+  output-dir: ${MIST_EXPORT_OUTPUT_DIR:./data/tmp}
+  # 导出产物保留期（天；TASK-043 F6.5 清理任务口径）
+  retention-days: ${MIST_EXPORT_RETENTION_DAYS:180}
+  # 清理调度间隔（分钟；TASK-043 F6.5 清理任务）
+  cleanup-interval-minutes: ${MIST_EXPORT_CLEANUP_INTERVAL_MINUTES:1440}
+
+session:
+  expire-hours: ${MIST_SESSION_EXPIRE_HOURS:12}
+  token-algorithm: ${MIST_SESSION_TOKEN_ALGORITHM:opaque-random}
+
+auth:
+  login:
+    max-attempts: ${MIST_AUTH_MAX_ATTEMPTS:5}
+    lock-minutes: ${MIST_AUTH_LOCK_MINUTES:30}
+  password:
+    min-length: ${MIST_AUTH_PASSWORD_MIN_LENGTH:8}
+  bcrypt-rounds: ${MIST_AUTH_BCRYPT_ROUNDS:10}
+
+mysql:
+  url: ${MIST_MYSQL_URL:jdbc:mysql:<SECRET_4cf7762b>}
+  user: ${MIST_MYSQL_USER:mist}
+  password: ${MIST_MYSQL_PASSWORD:}
+  pool:
+    maximum-pool-size: ${MIST_MYSQL_POOL_MAX_SIZE:10}
+    minimum-idle: ${MIST_MYSQL_POOL_MIN_IDLE:2}
+    connection-timeout-ms: ${MIST_MYSQL_POOL_CONN_TIMEOUT:30000}
+    max-lifetime-ms: ${MIST_MYSQL_POOL_MAX_LIFETIME:1800000}
+
+db:
+  # Flyway 迁移脚本位置（TASK-002/010；相对工作目录，容器内 /app/db/migration）
+  migration-location: ${MIST_DB_MIGRATION_LOCATION:db/migration}
+rustfs:
+  endpoint: ${MIST_RUSTFS_ENDPOINT:http://127.0.0.1:9000}
+  ak: ${MIST_RUSTFS_AK:}
+  sk: ${MIST_RUSTFS_SK:}
+  bucket:
+    assets: ${MIST_RUSTFS_BUCKET_ASSETS:mist-assets}
+
+release:
+  current-version: ${MIST_RELEASE_CURRENT_VERSION:0.1.0-SNAPSHOT}
+  min-compatible-version: ${MIST_RELEASE_MIN_COMPATIBLE_VERSION:0.1.0-SNAPSHOT}
+  dist-base-url: ${MIST_RELEASE_DIST_BASE_URL:http://127.0.0.1:8760/dist}
+
+backup:
+  daily-cron: ${MIST_BACKUP_DAILY_CRON:0 0 3 * * *}
+  retention: ${MIST_BACKUP_RETENTION:30}
+  binlog-retention: ${MIST_BACKUP_BINLOG_RETENTION:168}

@@ -1,0 +1,50 @@
+server:
+  host: 127.0.0.1
+  port: 18760
+  heartbeat-interval: 30
+mdns:
+  txt:
+    instance: fixture
+lock:
+  expire-hours: 8
+upload:
+  chunk-size: 4194304
+  max-file-size: 34359738368
+  task-expire-hours: 24
+  temp-dir: /tmp/mist
+export:
+  batch-size: 100
+  output-dir: /tmp/mist
+session:
+  expire-hours: 12
+  token-algorithm: opaque-random
+auth:
+  login:
+    max-attempts: 3
+    lock-minutes: 30
+  password:
+    min-length: 8
+  bcrypt-rounds: 4
+mysql:
+  url: jdbc:h2:mem:mist-auth
+  user: sa
+  password: fixture_only
+  pool:
+    maximum-pool-size: 10
+    minimum-idle: 2
+    connection-timeout-ms: 30000
+    max-lifetime-ms: 1800000
+rustfs:
+  endpoint: http://127.0.0.1:9000
+  ak: fixture_ak
+  sk: fixture_sk
+  bucket:
+    assets: mist-assets
+release:
+  current-version: 0.1.0-SNAPSHOT
+  min-compatible-version: 0.1.0-SNAPSHOT
+  dist-base-url: http://127.0.0.1:8760/dist
+backup:
+  daily-cron: "0 0 3 * * *"
+  retention: 30
+  binlog-retention: 168

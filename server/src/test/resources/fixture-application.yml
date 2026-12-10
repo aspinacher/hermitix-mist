@@ -1,0 +1,55 @@
+# 测试专用配置夹具（TASK-018 UploadHandlerTest）：ConfigLoader 必填键全覆盖的哑值，
+# 不经 env、不碰生产 config/application.yml（凭证类键在测试中以显式哑值满足校验）。
+server:
+  host: 0.0.0.0
+  port: 18760
+  heartbeat-interval: 30
+mdns:
+  txt:
+    instance: hermitix-mist-test
+lock:
+  expire-hours: 8
+upload:
+  chunk-size: 8388608
+  max-file-size: 5368709120
+  task-expire-hours: 24
+  temp-dir: ./data/tmp
+
+export:
+  batch-size: 100
+  output-dir: ./data/tmp
+session:
+  expire-hours: 12
+  token-algorithm: opaque-random
+auth:
+  login:
+    max-attempts: 5
+    lock-minutes: 30
+  password:
+    min-length: 8
+  bcrypt-rounds: 4
+mysql:
+  url: jdbc:h2:mem:test
+  user: test
+  password: test
+  pool:
+    maximum-pool-size: 2
+    minimum-idle: 1
+    connection-timeout-ms: 5000
+    max-lifetime-ms: 60000
+db:
+  migration-location: db/migration
+rustfs:
+  endpoint: http://127.0.0.1:9000
+  ak: test
+  sk: test
+  bucket:
+    assets: mist-assets
+release:
+  current-version: 0.1.0-SNAPSHOT
+  min-compatible-version: 0.1.0-SNAPSHOT
+  dist-base-url: http://127.0.0.1:18760/dist
+backup:
+  daily-cron: "0 0 3 * * *"
+  retention: 30
+  binlog-retention: 168

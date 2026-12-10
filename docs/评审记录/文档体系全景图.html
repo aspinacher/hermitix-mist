@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>hermitix-mist 文档体系全景图</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:"Microsoft YaHei",system-ui,sans-serif;background:#f0f2f5;color:#1f2329;padding:32px;line-height:1.6}
+.wrap{max-width:1280px;margin:0 auto}h1{font-size:26px;margin-bottom:4px}.sub{color:#646a73;font-size:13px;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(370px,1fr));gap:16px;margin-bottom:16px}
+.dom{background:#fff;border-radius:10px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.dom h2{font-size:15px;margin-bottom:10px;padding-bottom:8px;border-bottom:2px solid #3370ff;display:flex;justify-content:space-between;align-items:center}
+.dom h2 .n{font-size:12px;color:#8f959e;font-weight:400}
+.f{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;font-size:13px;border-bottom:1px dashed #eff0f1}
+.f:last-child{border-bottom:none}.f .nm{flex:1}.f .v{color:#8f959e;font-size:12px;margin-left:8px;white-space:nowrap}
+.role{color:#8f959e;font-size:12px}
+.bar{background:#fff;border-radius:10px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:16px}
+.bar h2{font-size:15px;margin-bottom:10px}.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.kpi{background:#f5f6f7;border-radius:8px;padding:10px 12px}.kpi b{display:block;font-size:20px;color:#3370ff}.kpi span{font-size:12px;color:#646a73}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px 10px;text-align:left;border-bottom:1px solid #eff0f1}th{color:#646a73;font-weight:600;background:#fafbfc}
+.ok{color:#0d9460;font-weight:600}.ai{color:#c02a2a;font-weight:600}.todo{color:#d9730d}
+.tag{display:inline-block;background:#e8f0ff;color:#3370ff;border-radius:4px;padding:1px 7px;font-size:11px;margin-right:6px}
+</style></head><body><div class="wrap">
+<h1>hermitix-mist 文档体系全景图</h1>
+<div class="sub">三标准重构（GB/T 8567-2006 + GB/T 9385 + DDD）完成态 · 生成于 2026-12-06 · 与 `docs/README.md` 文本导航互补 · 全部数据现场实测生成（2026-12-06 R61 例行审计，非手打静态值）</div>
+<div class="bar"><h2>系统状态（机检实测）</h2><div class="kpis"><div class="kpi"><b>35</b><span>仓库文件（docs+README）</span></div><div class="kpi"><b>35/35</b><span>本地↔远程字节一致</span></div><div class="kpi"><b>PASS</b><span>crossref 零悬空零不可达</span></div><div class="kpi"><b>ALIGNED</b><span>版本钉 00 表（11 处 dated 历史链）</span></div><div class="kpi"><b>100%</b><span>P0/P1 显式覆盖（机检）</span></div><div class="kpi"><b>480</b><span>远程提交历史（回滚安全网）</span></div><div class="kpi"><b>13</b><span>§引用歧义告警（非致命，复核全误报）</span></div></div></div>
+<div class="grid">
+<div class="dom"><h2>需求文档<span class="n">10 册 · 做什么 —— GB/T 9385 SRS + DDD 领域约束</span></h2>
+<div class="f"><span class="nm">需求总览 <span class="role">背景/目标/术语/§10 版本现状（机检读取点）</span></span></div>
+<div class="f"><span class="nm">需求规格 <span class="role">SRS 八章总册（含合格性规定章）</span></span></div>
+<div class="f"><span class="nm">用户权限模块 <span class="role">M1：登录/账户/角色/会话</span></span></div>
+<div class="f"><span class="nm">项目管理模块 <span class="role">M2：项目/成员/隔离/游戏接入</span></span></div>
+<div class="f"><span class="nm">素材管理模块 <span class="role">M3：上传/检索/下载/审核</span></span></div>
+<div class="f"><span class="nm">版本管理模块 <span class="role">M4：版本链/锁定/回滚</span></span></div>
+<div class="f"><span class="nm">文件处理模块 <span class="role">M5：去重/缩略图/元数据/校验</span></span></div>
+<div class="f"><span class="nm">系统管理模块 <span class="role">M6：回收站/审计/配置/统计/密钥</span></span></div>
+<div class="f"><span class="nm">素材分类与数据字典 <span class="role">12 大类支撑数据（非正文需求）</span></span></div>
+<div class="f"><span class="nm">素材清单与命名规范 <span class="role">资源项级清单+命名总则</span></span></div>
+</div>
+<div class="dom"><h2>方案文档<span class="n">9 册 · 怎么搭 —— 唯一评审入口在此域</span></h2>
+<div class="f"><span class="nm">总体方案 <span class="role">七册结构/37 维索引/14 决策/施工映射（评审入口）</span></span></div>
+<div class="f"><span class="nm">架构设计 <span class="role">限界上下文地图+§十一 施工蓝图</span></span></div>
+<div class="f"><span class="nm">部署方案 <span class="role">单机部署/运维/验收清单</span></span></div>
+<div class="f"><span class="nm">数据设计 <span class="role">20 表/7 聚合/41 行索引/T1~T15 事务</span></span></div>
+<div class="f"><span class="nm">接口契约 <span class="role">58 端点/32 错误码/密钥通道</span></span></div>
+<div class="f"><span class="nm">工程规范 <span class="role">A1~A7 算法/代码结构/测试策略</span></span></div>
+<div class="f"><span class="nm">设计矩阵 <span class="role">37 维覆盖度+缺口台账</span></span></div>
+<div class="f"><span class="nm">端侧设计 <span class="role">GTK4 客户端设计基线</span></span></div>
+<div class="f"><span class="nm">端侧详设 <span class="role">G2 详设+视图↔上下文映射</span></span></div>
+</div>
+<div class="dom"><h2>验证文档<span class="n">2 册 · 怎么证明做对 —— REQ→场景→TC→AC</span></h2>
+<div class="f"><span class="nm">验收要点 <span class="role">46 场景（P0/P1 显式覆盖 100%）</span></span></div>
+<div class="f"><span class="nm">测试用例 <span class="role">19 TC（含放行门 TC-0014/0016）</span></span></div>
+</div>
+<div class="dom"><h2>交付管理<span class="n">3 册 · 活怎么排 —— 路线图/WBS/状态</span></h2>
+<div class="f"><span class="nm">演进规划 <span class="role">P2 15 项四类处置</span></span></div>
+<div class="f"><span class="nm">任务拆解 <span class="role">13 任务卡+依赖图+TC 预挂接</span></span></div>
+<div class="f"><span class="nm">交付状态 <span class="role">过程状态指针（阻塞项汇总）</span></span></div>
+</div>
+<div class="dom"><h2>过程资产<span class="n">2 册 · 历史与审计 —— 只追加不改写</span></h2>
+<div class="f"><span class="nm">文档审计 <span class="role">§7.18~§7.30 全部登记主册</span></span></div>
+<div class="f"><span class="nm">缺口分析 <span class="role">39 项缺口台账（P0/P1 双清零）</span></span></div>
+</div>
+<div class="dom"><h2>原型设计<span class="n">1 册 · 设计验证稿</span></h2>
+<div class="f"><span class="nm">端侧原型 <span class="role">视图 A~I+游戏接入 tab（技术预检 36/36+4/4）</span></span></div>
+</div>
+<div class="dom"><h2>评审记录<span class="n">5 册 · 本轮评审产出</span></h2>
+<div class="f"><span class="nm">开工自检报告 <span class="role">六向核对+待你过目裁定清单</span></span></div>
+<div class="f"><span class="nm">算法推演报告 <span class="role">8 项发现→S1 已修/7 项已裁定</span></span></div>
+<div class="f"><span class="nm">聚合边界评审报告 <span class="role">2 项已修/3 项记录存档</span></span></div>
+<div class="f"><span class="nm">原型技术预检报告 <span class="role">36/36 结构+4/4 交互</span></span></div>
+<div class="f"><span class="nm">远端测试机核验报告 <span class="role">前置具备→00:00 离线（§五）</span></span></div>
+</div>
+</div>
+<div class="bar"><h2>裁定清单（ provenance 分级，未伪称）</h2><table>
+<tr><th>裁定</th><th>内容</th><th>来源</th></tr>
+<tr><td>游戏接入 6 项</td><td>1:1 绑定/一游戏一密钥（可轮换）/Bearer hk_ 只读族/明文一次/吊销即时/last_used 收敛；预签直链不做留 P2</td><td class="ai">AI 裁定（依用户原话）·待过目</td></tr>
+<tr><td>锁定删除仲裁</td><td>软删除拒绝被锁素材；锁释放限四路径</td><td class="ai">AI 裁定（M3 原始口径优先）·待过目</td></tr>
+<tr><td>算法 7 项</td><td>A1 过期过滤/A2 INSERT-or-SELECT+5001/A3 回滚待审/A4 过期锁覆盖/A6 回收站占名/A7 game 状态/M3 异常 2 同步</td><td class="ai">AI 裁定（R33 推演+推荐答案）·待过目</td></tr>
+<tr><td>14 项核心设计决策</td><td>D1~D14（七册结构/排期/技术选型等）</td><td class="ok">需求方已确认（2026-12-03/04）</td></tr>
+</table></div>
+<div class="bar"><h2>待你动作（开工阻塞项）</h2><table>
+<tr><th>#</th><th>事项</th><th>状态</th></tr>
+<tr><td>1</td><td>原型观感走查（16 §9.4 十三步，原型已部署 http://127.0.0.1:8765/）</td><td class="todo">待执行</td></tr>
+<tr><td>2</td><td>授权开工（入口=总体方案；四项 AI 裁定需过目）</td><td class="todo">待决策</td></tr>
+<tr><td>3</td><td>排期 D0 锚点（绝对日历日期）</td><td class="todo">待输入</td></tr>
+<tr><td>4</td><td>并行 Spring Boot 构建归属<b>已裁定</b>：属 hermitix-pmp 项目（共用测试机），原基线偏差告警系误判；新增待办：目录归位改移 /data/hermitix-mist→hermitix-pmp</td><td class="todo">已裁定+待改移</td></tr>
+<tr><td>5</td><td>远端测试机离线（规则 11 前置；2026-12-06 00:00 起，ping/22 双不通，本机网络正常）</td><td class="todo">待恢复/替代</td></tr>
+</table></div>
+<div class="bar"><h2>三条入口路径</h2><table>
+<tr><th>角色</th><th>路径</th></tr>
+<tr><td>需求方（评审）</td><td><span class="tag">30 分钟</span>总体方案 → 需求规格+M1~M6 → 架构设计 §4.3</td></tr>
+<tr><td>施工方</td><td><span class="tag">开工</span>任务拆解（13 卡）→ 架构设计 §十一 蓝图 → 数据设计/接口契约/工程规范</td></tr>
+<tr><td>验证方</td><td><span class="tag">验收</span>验收要点（46 场景）→ 测试用例（19 TC）</td></tr>
+</table></div>
+</div></body></html>

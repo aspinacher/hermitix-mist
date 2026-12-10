@@ -1,0 +1,29 @@
+# ------------------------------------------------------------------
+# hermitix-mist .gitignore（DoD-8 前置：仓库只收源码/文档/脚本资产）
+# ------------------------------------------------------------------
+
+# 构建产物
+server/target/
+client/target/
+
+# .workbuddy 运行产物（会话工作目录：部署产物/临时件/凭据/备份不入库）
+# 2026-07-11：全量忽略**任意层级**的 .workbuddy/（公开仓安全：内含 JDBC 连接串与 token 片段）。
+# 注意：仅写 `.workbuddy/` 只匹配根级；`server/.workbuddy/` 这类嵌套路径需 `**/` 前缀。
+.workbuddy/
+**/.workbuddy/
+**/.workbuddy/**
+.workbuddy/dist/
+.workbuddy/backup-pre-restructure/
+.workbuddy/*.py
+.workbuddy/*.txt
+.workbuddy/loginu.json
+.workbuddy/tools/__pycache__/
+
+# IDE/系统
+.idea/
+*.iml
+Thumbs.db
+# 追加 .workbuddy 剩余运行目录到 .gitignore
+.workbuddy/handoff/
+.workbuddy/memory/
+.workbuddy/tools/

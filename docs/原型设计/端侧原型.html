@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>端侧原型 — hermitix-mist 客户端交互原型（设计验证稿）</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --surface:#ffffff; --border:#d8dce3; --border-strong:#b9bfc9;
+    --text:#1f2430; --text-2:#5a6172; --text-3:#8a91a0;
+    --accent:#2f5bd7; --accent-soft:#e8eeff; --accent-text:#ffffff;
+    --ok:#1d8a52; --ok-soft:#e3f4ea; --warn:#a05a12; --warn-soft:#fbeedd;
+    --danger:#b3352f; --danger-soft:#fbe7e6;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:13px;line-height:1.55}
+  header{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:50}
+  header .brand{font-weight:700;font-size:14px;white-space:nowrap}
+  header .brand small{font-weight:400;color:var(--text-3);margin-left:6px}
+  nav{display:flex;gap:2px;flex-wrap:wrap}
+  nav button{border:1px solid transparent;background:none;padding:5px 12px;border-radius:6px;cursor:pointer;color:var(--text-2);font-size:12.5px}
+  nav button:hover{background:#eceff3;color:var(--text)}
+  nav button.active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-soft);font-weight:600}
+  header .spacer{flex:1}
+  .rolebox{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2)}
+  .rolebox select{padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:12px;color:var(--text)}
+  .notice{background:var(--warn-soft);border-bottom:1px solid var(--warn);color:var(--warn);padding:6px 20px;font-size:12px;display:flex;gap:10px;align-items:center}
+  .notice b{white-space:nowrap}
+  .demo-banner{background:#eef1f6;border-bottom:1px solid var(--border);color:var(--text-3);padding:4px 20px;font-size:11.5px}
+  main{padding:20px;max-width:1440px;margin:0 auto}
+  .view{display:none}
+  .view.show{display:block}
+
+  /* ---------- 通用组件 ---------- */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
+  .card h3{padding:10px 14px;border-bottom:1px solid var(--border);font-size:13px;display:flex;align-items:center;gap:8px}
+  .card h3 .tag{margin-left:auto;font-size:11px;color:var(--text-3);font-weight:400}
+  .card .body{padding:14px}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:7px;border:1px solid var(--border-strong);background:var(--surface);cursor:pointer;font-size:12.5px;color:var(--text)}
+  .btn:hover{background:#f0f2f6}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:600}
+  .btn.primary:hover{filter:brightness(1.07)}
+  .btn.danger{color:var(--danger);border-color:var(--danger)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;border:1px solid var(--border);color:var(--text-2);background:#f7f8fa;white-space:nowrap}
+  .pill.ok{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+  .pill.warn{color:var(--warn);border-color:var(--warn);background:var(--warn-soft)}
+  .pill.danger{color:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
+  .pill.accent{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+  .grid-layout{display:grid;gap:14px}
+
+  /* ---------- P1 连接页 ---------- */
+  .connect-wrap{max-width:760px;margin:24px auto}
+  .connect-state{display:none}
+  .connect-state.show{display:block}
+  .scanning{text-align:center;padding:36px 0}
+  .scanning .ani{width:52px;height:52px;border:4px solid var(--accent-soft);border-top-color:var(--accent);border-radius:50%;margin:0 auto 14px;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .instance{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:10px;cursor:pointer;background:var(--surface)}
+  .instance:hover{border-color:var(--accent);background:var(--accent-soft)}
+  .instance .row1{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+  .instance .row1 b{font-size:13px}
+  .instance .meta{color:var(--text-3);font-size:11.5px}
+  .field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+  .field label{font-size:12px;color:var(--text-2)}
+  .field input,.field select{padding:7px 10px;border:1px solid var(--border-strong);border-radius:7px;font-size:13px}
+  .field .err{font-size:11.5px;color:var(--danger);display:none}
+  .field.err input{border-color:var(--danger)}
+  .field.err .err{display:block}
+
+  /* ---------- P2 登录 ---------- */
+  .login-wrap{max-width:420px;margin:48px auto}
+  .login-brand{text-align:center;margin-bottom:18px}
+  .login-brand .icon{width:46px;height:46px;border-radius:12px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;margin:0 auto 8px}
+
+  /* ---------- P3 主窗口 ---------- */
+  .app{display:grid;grid-template-columns:230px 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"topbar topbar" "left main" "status status";height:calc(100vh - 150px);border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
+  .topbar{grid-area:topbar;display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--border);background:#fafbfc}
+  .topbar .proj{padding:6px 10px;border:1px solid var(--border-strong);border-radius:7px;background:#fff;font-size:12.5px;display:flex;align-items:center;gap:8px}
+  .topbar .search{flex:1;max-width:520px;position:relative}
+  .topbar .search input{width:100%;padding:6px 10px;border:1px solid var(--border-strong);border-radius:7px;font-size:12.5px}
+  .topbar .ver-tip{display:none;align-items:center;gap:6px;font-size:11.5px;color:var(--warn)}
+  .topbar .ver-tip.show{display:flex}
+  .topbar .acct{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12.5px}
+  .leftcol{grid-area:left;border-right:1px solid var(--border);overflow-y:auto;background:#fbfcfd}
+  .leftcol .sec{padding:10px 12px;border-bottom:1px solid var(--border)}
+  .leftcol .sec h4{font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px}
+  .tree{list-style:none}
+  .tree li{padding:4px 8px;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-2)}
+  .tree li:hover{background:#eef1f6;color:var(--text)}
+  .tree li.sel{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .tree li .cnt{margin-left:auto;font-size:10.5px;color:var(--text-3)}
+  .tagchips{display:flex;flex-wrap:wrap;gap:5px}
+  .mainarea{grid-area:main;overflow-y:auto;padding:14px}
+  .filters{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px;align-items:center}
+  .filters .lbl{font-size:11.5px;color:var(--text-3);margin-right:2px}
+  .filters .chip{padding:2px 10px;border-radius:99px;border:1px solid var(--border);background:#f7f8fa;cursor:pointer;font-size:11.5px;color:var(--text-2)}
+  .filters .chip:hover{border-color:var(--accent);color:var(--accent)}
+  .filters .chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+  .filters .sort{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--text-3)}
+  .filters .sort select{padding:3px 8px;border:1px solid var(--border);border-radius:6px;font-size:11.5px;background:#fff}
+  .asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .asset{border:1px solid var(--border);border-radius:9px;overflow:hidden;background:#fff;cursor:pointer;transition:box-shadow .15s}
+  .asset:hover{box-shadow:var(--shadow);border-color:var(--border-strong)}
+  .asset .thumb{height:92px;background:linear-gradient(135deg,#e9edf4,#dfe5ee);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text-3);position:relative}
+  .asset .info{padding:8px 10px}
+  .asset .info .nm{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .asset .info .sub{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap}
+  .badges{position:absolute;top:6px;left:6px;display:flex;gap:4px}
+  .badges .b{font-size:10px;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.92);border:1px solid var(--border);color:var(--text-2)}
+  .badges .b.pending{color:var(--warn);border-color:var(--warn)}
+  .badges .b.lock{color:var(--danger);border-color:var(--danger)}
+  .badges .b.auth{color:var(--accent);border-color:var(--accent)}
+  .statusbar{grid-area:status;border-top:1px solid var(--border);padding:6px 14px;font-size:11.5px;color:var(--text-2);display:flex;gap:16px;align-items:center;background:#fafbfc;flex-wrap:wrap}
+  .statusbar .offline{color:var(--warn);display:none;align-items:center;gap:5px}
+  .statusbar.off .offline{display:flex}
+  .statusbar .spinner-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+  .statusbar.off .spinner-dot{background:var(--warn)}
+
+  /* ---------- P4 详情 ---------- */
+  .detail-wrap{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  .detail-head{display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .detail-head .ic{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,#e9edf4,#dfe5ee);display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:11px}
+  .detail-head .nm{font-size:16px;font-weight:700}
+  .detail-head .path{font-size:11.5px;color:var(--text-3)}
+  .detail-head .ops{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .vlist{list-style:none}
+  .vlist li{display:flex;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px dashed var(--border);font-size:12px}
+  .vlist li:last-child{border-bottom:none}
+  .vlist .vn{font-weight:700;width:44px}
+  .vlist .who{color:var(--text-2)}
+  .vlist .t{color:var(--text-3);font-size:11px}
+  .vlist .act{margin-left:auto}
+  .kv{display:flex;gap:8px;padding:4px 0;font-size:12px;border-bottom:1px dashed var(--border)}
+  .kv:last-child{border:none}
+  .kv .k{color:var(--text-3);width:96px;flex:none}
+  .kv .v{color:var(--text)}
+
+  /* ---------- P5 上传向导 ---------- */
+  .modal-mask{position:fixed;inset:0;background:rgba(16,24,40,.34);display:none;align-items:center;justify-content:center;z-index:100}
+  .modal-mask.show{display:flex}
+  .modal{background:#fff;border-radius:12px;width:520px;max-width:92vw;box-shadow:0 12px 32px rgba(16,24,40,.22)}
+  .modal .mh{padding:12px 16px;border-bottom:1px solid var(--border);font-weight:700;font-size:13px;display:flex;align-items:center}
+  .modal .mh .x{margin-left:auto;cursor:pointer;color:var(--text-3);font-size:16px;line-height:1}
+  .modal .mb{padding:16px}
+  .modal .mf{padding:12px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+  .drop{border:2px dashed var(--border-strong);border-radius:10px;padding:28px;text-align:center;color:var(--text-2);background:#fafbfc}
+  .drop .big{font-size:26px;margin-bottom:6px}
+  .step{display:flex;gap:6px;margin-bottom:14px}
+  .step .s{flex:1;text-align:center;font-size:11px;color:var(--text-3);padding:5px 2px;border-radius:6px;background:#f2f4f8;position:relative}
+  .step .s.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
+  .step .s.done{background:var(--ok-soft);color:var(--ok)}
+  .chk{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:#fafbfc}
+  .chk .st{font-size:15px;line-height:1}
+  .chk.ok{background:var(--ok-soft)}
+  .chk.warn{background:var(--warn-soft)}
+  .chk.rej{background:var(--danger-soft)}
+
+  /* ---------- P6 队列 ---------- */
+  .queue-panel{display:grid;grid-template-columns:1fr 340px;gap:14px;align-items:start}
+  .qitem{border:1px solid var(--border);border-radius:9px;padding:10px 12px;margin-bottom:10px;background:#fff}
+  .qitem .r1{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .qitem .r1 .dir{font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;white-space:nowrap}
+  .qitem .r1 .dir.up{color:var(--accent);background:var(--accent-soft)}
+  .qitem .r1 .dir.dl{color:var(--ok);background:var(--ok-soft)}
+  .qitem .r1 .nm{font-weight:600;font-size:12.5px}
+  .qitem .r1 .st{margin-left:auto}
+  .bar{height:8px;border-radius:99px;background:#eceff3;overflow:hidden;display:flex}
+  .bar .seg{height:100%;background:var(--accent)}
+  .bar .seg.pause{background:repeating-linear-gradient(45deg,#f0c98a,#f0c98a 4px,#f7dcae 4px,#f7dcae 8px)}
+  .bar .seg.done{background:var(--ok)}
+  .bar .seg.fail{background:var(--danger)}
+  .qitem .r2{display:flex;gap:12px;font-size:11px;color:var(--text-3);margin-top:5px;align-items:center}
+  .bitmap{display:flex;gap:2px;align-items:center}
+  .bitmap .c{width:11px;height:11px;border-radius:2px;background:#dfe4ec;border:1px solid var(--border)}
+  .bitmap .c.ok{background:var(--accent);border-color:var(--accent)}
+  .bitmap .c.retry{background:var(--warn);border-color:var(--warn)}
+  .legend{display:flex;gap:14px;font-size:11px;color:var(--text-3);margin-top:8px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+
+  footer{max-width:1440px;margin:0 auto;padding:0 20px 28px;color:var(--text-3);font-size:11px;line-height:1.6}
+  .hypo td{vertical-align:top}
+  @media (max-width:960px){.app{grid-template-columns:180px 1fr}.queue-panel,.detail-wrap{grid-template-columns:1fr}}
+  /* ---------- P8 审核台 / P9 系统管理 / 回收站（16 v1.9 新增） ---------- */
+  .rq{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:9px;padding:10px 12px;margin-bottom:10px;background:var(--surface);cursor:pointer}
+  .rq:hover{border-color:var(--accent)}
+  .rq .nm{font-weight:600;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .rq .meta{font-size:11px;color:var(--text-3);margin-top:3px}
+  .rq .ops{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+  .rq.self{background:#fafbfc;border-style:dashed;cursor:default}
+  .rq.self:hover{border-color:var(--border)}
+  .rq.done{opacity:.7;cursor:default}
+  .rq.done:hover{border-color:var(--border)}
+  .empty{border:1px dashed var(--border-strong);border-radius:9px;padding:22px;text-align:center;color:var(--text-3);font-size:12px;background:#fafbfc}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px;flex-wrap:wrap}
+  .tabs .t{padding:7px 14px;font-size:12px;cursor:pointer;border-radius:7px 7px 0 0;color:var(--text-2);border:1px solid transparent}
+  .tabs .t.on{background:var(--surface);border-color:var(--border);color:var(--accent);font-weight:700}
+  .tabpane{display:none}
+  .tabpane.on{display:block}
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .stat{border:1px solid var(--border);border-radius:9px;padding:12px;background:var(--surface)}
+  .stat .v{font-size:18px;font-weight:700}
+  .stat .k{font-size:11px;color:var(--text-3);margin-bottom:4px}
+  .tbl{width:100%;border-collapse:collapse;font-size:12px}
+  .tbl th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);color:var(--text-3);font-weight:600;font-size:11.5px;white-space:nowrap}
+  .tbl td{padding:7px 8px;border-bottom:1px dashed var(--border);vertical-align:top}
+  .tbl tr:last-child td{border-bottom:none}
+  .hbar{height:9px;border-radius:99px;background:#eceff3;overflow:hidden;min-width:90px}
+  .hbar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+  .errdemo{border:1px solid var(--danger);border-radius:8px;background:var(--danger-soft);padding:9px 11px;font-size:12px;margin-top:8px;display:none}
+  .errdemo.show{display:block}
+  .field textarea{padding:7px 10px;border:1px solid var(--border-strong);border-radius:7px;font-size:13px;font-family:inherit;resize:vertical}
+  code{background:#f2f4f8;border:1px solid var(--border);border-radius:5px;padding:1px 5px;font-size:11.5px}
+  .errdemo b{color:var(--danger)}
+  @media (max-width:960px){.statrow{grid-template-columns:repeat(2,1fr)}}
+
+</style>
+</head>
+<body>
+  <!-- 原型版本注：v1.4（2026-12-06 算法裁定联动）——v1.3 的游戏接入标签页补「游戏停用/启用」操作（M6 F6.9 v1.5：停用即阻断该游戏全部密钥链路，A7 判定 game.status=启用）并修正状态字典用词（启用/停用，对齐 19 §4.19；原「禁用」为笔误级不同步） -->
+
+<header>
+  <div class="brand">素材管理客户端 <small>交互原型 · G2 设计验证</small></div>
+  <nav id="nav">
+    <button data-v="c" class="active">主窗口</button>
+    <button data-v="d">素材详情</button>
+    <button data-v="e">上传向导</button>
+    <button data-v="f">传输队列</button>
+    <button data-v="g" id="nav-g">审核台</button>
+    <button data-v="h" id="nav-h">系统管理</button>
+    <button data-v="i" id="nav-i">回收站</button>
+    <button data-v="a">连接页</button>
+    <button data-v="b">登录页</button>
+  </nav>
+  <div class="spacer"></div>
+  <div class="rolebox">角色视角
+    <select id="roleSel" onchange="switchRole(this.value)">
+      <option value="member">成员</option>
+      <option value="padmin">项目管理员</option>
+      <option value="admin">系统管理员</option>
+      <option value="guest">访客</option>
+    </select>
+  </div>
+</header>
+
+<div class="demo-banner">本页为交互原型（设计验证稿）：全部数据为示意数据；真实字典/项目/素材/权限一律由服务端下发（对齐 R2/R4）。原型不接入真实端点，不实现真实传输/哈希/Token 逻辑。</div>
+<div class="notice" id="verTip"><b>版本检查提示位</b>当前客户端版本 1.0.0 低于最低兼容版本 1.2.0，请联系管理员获取新包：http://files.local/hermitix（<a href="#" onclick="return false">提示不阻断</a>，仅登录后可引导）</div>
+
+<main>
+
+<!-- ========== 视图 C：主窗口（默认） ========== -->
+<section class="view show" id="v-c">
+  <div class="app">
+    <div class="topbar">
+      <div class="proj"><b>项目：星轨计划</b><span class="pill ok">已连接</span></div>
+      <button class="btn primary" id="uploadBtn" style="padding:5px 12px" onclick="showView('e')">＋ 上传</button>
+      <div class="search"><input placeholder="全局检索（回车提交服务端检索）…" readonly></div>
+      <div class="ver-tip" id="verTip2"><span>⚠</span>客户端版本过低，前往账户菜单查看版本提示</div>
+      <div class="acct"><span class="pill accent" id="rolePill">成员</span><span>忧郁的菠菜</span><button class="btn" style="padding:4px 10px;font-size:12px" onclick="document.getElementById('modal-s').classList.add('show')">设置</button><span class="pill" style="cursor:pointer" onclick="toast('示意：登出 → Token 作废、连接解绑 → 返回登录页')">账户 ▾</span></div>
+    </div>
+    <aside class="leftcol">
+      <div class="sec">
+        <h4>目录树</h4>
+        <ul class="tree">
+          <li class="sel"><span>📁</span>art/ 纹理<span class="cnt">12</span></li>
+          <li><span>📁</span>models/<span class="cnt">8</span></li>
+          <li><span>📁</span>anim/<span class="cnt">17</span></li>
+          <li><span>📁</span>vfx/<span class="cnt">5</span></li>
+          <li><span>📁</span>audio/voice/<span class="cnt">23</span></li>
+          <li><span>📁</span>video/<span class="cnt">2</span></li>
+          <li><span>📁</span>ui_export/<span class="cnt">6</span></li>
+          <li><span>📁</span>fonts/<span class="cnt">3</span></li>
+        </ul>
+      </div>
+      <div class="sec">
+        <h4>标签筛选</h4>
+        <div class="tagchips"><span class="chip">待压缩</span><span class="chip">版本候选</span><span class="chip">已验收</span><span class="chip">+</span></div>
+      </div>
+      <div class="sec" id="reviewEntry">
+        <h4>我的审核</h4>
+        <ul class="tree"><li><span>🛡</span>待审版本 4 项</li></ul>
+      </div>
+      <div class="sec" id="recycleEntry">
+        <h4>回收站</h4>
+        <ul class="tree"><li onclick="showView('i')" style="cursor:pointer"><span>🗑</span><span id="recycleScope">项目级</span>视图<span class="cnt">7</span></li></ul>
+      </div>
+    </aside>
+    <section class="mainarea">
+      <div class="filters">
+        <span class="lbl">大类：</span>
+        <span class="chip on">全部</span><span class="chip">图像</span><span class="chip">3D 模型</span><span class="chip">动画</span><span class="chip">特效</span><span class="chip">音频</span><span class="chip">视频</span><span class="chip">UI</span><span class="chip">字体</span><span class="chip">配置数据</span><span class="chip">第三方</span><span class="chip">Lottie</span><span class="chip">其他</span>
+        <span class="sort">排序 <select><option>更新时间</option><option>名称</option><option>大小</option></select></span>
+      </div>
+      <div class="asset-grid" id="assetGrid"></div>
+    </section>
+    <div class="statusbar" id="statusbar">
+      <span><span class="spinner-dot"></span> 传输任务 3（上传 2 · 下载 1）</span>
+      <span>服务端 192.168.1.20 · 心跳 30s</span>
+      <span>缓存 128/2048MB · LRU</span>
+      <span class="offline">⚠ RustFS 离线降级：传输任务转为待同步，恢复后补写</span>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 视图 D：素材详情 ========== -->
+<section class="view" id="v-d">
+  <div class="detail-head">
+    <div class="ic">预览</div>
+    <div>
+      <div class="nm">hero_knight_01.psd</div>
+      <div class="path">art/textures/hero · 图像 · 12.4 MB · 当前 v3</div>
+    </div>
+    <div class="ops" id="detailOps"></div>
+    <div class="ops" style="margin-top:8px"><button class="btn" style="padding:4px 12px;font-size:12px" onclick="document.getElementById('modal-conflict').classList.add('show')">演示 3007 版本冲突（上传时基线落后）</button></div>
+  </div>
+  <div class="detail-wrap">
+    <div>
+      <div class="card" style="margin-bottom:14px">
+        <h3>版本历史 <span class="tag">版本链只增不减（M4 F4.1）</span></h3>
+        <div class="body"><ul class="vlist">
+          <li><span class="vn">v3</span><span class="who">忧郁的菠菜</span><span class="t">2026-12-04 14:02（UTC→本地）</span><span class="pill ok">正常</span><span class="act"><button class="btn" style="padding:3px 10px">下载</button></span></li>
+          <li><span class="vn">v2</span><span class="who">阿尔法</span><span class="t">2026-11-28 09:17</span><span class="pill">历史</span><span class="act"><button class="btn" style="padding:3px 10px">下载</button><button class="btn rollback" style="padding:3px 10px">回滚</button></span></li>
+          <li><span class="vn">v1</span><span class="who">阿尔法</span><span class="t">2026-11-20 16:44</span><span class="pill">历史</span><span class="act"><button class="btn" style="padding:3px 10px">下载</button></span></li>
+        </ul></div>
+      </div>
+      <div class="card">
+        <h3>审核记录 <span class="tag">只读</span></h3>
+        <div class="body">
+          <div class="kv"><span class="k">审核状态</span><span class="v"><span class="pill ok">已通过</span>（不显示待审遮蔽角标——第三方视角）</span></div>
+          <div class="kv"><span class="k">提交记录</span><span class="v">v3 由忧郁的菠菜提交 · 审核人：伽马 · 2026-12-04 14:05 通过</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:14px">
+        <h3>锁定状态 <span class="tag">F4.3</span></h3>
+        <div class="body">
+          <div class="kv"><span class="k">当前锁定</span><span class="v"><span class="pill danger">已锁定</span> 阿尔法 · 到期 2026-12-07 14:00（剩 60h）</span></div>
+          <div class="kv"><span class="k">我的操作</span><span class="v" id="lockOps"></span></div>
+          <div class="kv"><span class="k">编辑他人锁定素材</span><span class="v"><button class="btn" style="padding:3px 10px;font-size:11.5px" onclick="demoErr('err-3002')">演示 3002</button></span></div>
+          <div class="errdemo" id="err-3002"><b>3002 素材锁定中</b>：该素材被阿尔法锁定至 2026-12-07 14:00（剩 60h）；锁定信息来自服务端响应，<b>客户端不提供任何绕过</b>（M4 F4.3；强制解锁仅项目管理员及以上且不可见即不可用）</div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:14px">
+        <h3>授权信息 <span class="tag">第三方/字体素材显示</span></h3>
+        <div class="body">
+          <div class="kv"><span class="k">素材来源</span><span class="v">Digital Store A</span></div>
+          <div class="kv"><span class="k">许可范围</span><span class="v">商用（单项目）</span></div>
+          <div class="kv"><span class="k">授权到期</span><span class="v"><span class="pill warn">2027-03-01 临期</span></span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>技术规范报告 <span class="tag">R1：服务端判定结论只读展示</span></h3>
+        <div class="body">
+          <div class="kv"><span class="k">尺寸上限</span><span class="v"><span class="pill warn">4096 > 4096 上限，警告档</span> 可继续，报告随版本存档</span></div>
+          <div class="kv"><span class="k">不可分发判定</span><span class="v"><span class="pill ok">可分发</span></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== P7 设置对话框 ========== -->
+<div class="modal-mask" id="modal-s" style="position:fixed">
+  <div class="modal" style="width:520px">
+    <div class="mh">设置（P7 · 本地配置外置，场景 24 客户端侧）<span class="x" onclick="document.getElementById('modal-s').classList.remove('show')">✕</span></div>
+    <div class="mb">
+      <div class="field"><label>本地缓存上限（LRU，缩略图按 hash 命名）</label><input value="2048 MB"></div>
+      <div class="field"><label>心跳间隔（ping 保活 + Token 续期）</label><input value="30 秒"></div>
+      <div class="field"><label>传输任务并发数</label><input value="3"></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#fafbfc;margin-bottom:12px">
+        <input type="checkbox" id="renameRemindChk" checked style="width:15px;height:15px" onchange="toast('重名提醒开关：' + (this.checked?'开':'关') + '（示意：影响上传向导预检分区呈现）')">
+        <label for="renameRemindChk" style="font-size:12.5px"><b>上传前重名提醒</b><br><span style="color:var(--text-3);font-size:11.5px">同目录已有同名素材时提示「将生成新版本 vN」；告知性不阻断；关闭后按既定语义自动成新版本（M3 方案 A 定稿，可选开关）</span></label>
+      </div>
+      <div class="field"><label>默认服务地址（当 mDNS 发现失败且无记忆值时引导填写，缺省不做静默兜底）</label><input value="192.168.1.20:8080"></div>
+    </div>
+    <div class="mf"><button class="btn" onclick="document.getElementById('modal-s').classList.remove('show')">取消</button><button class="btn primary" onclick="toast('示意：写入本地配置文件');document.getElementById('modal-s').classList.remove('show')">保存</button></div>
+  </div>
+</div>
+
+<!-- ========== 审核详情模态（P8，16 v1.9 新增） ========== -->
+<div class="modal-mask" id="modal-r">
+  <div class="modal" style="width:640px">
+    <div class="mh">审核详情 <span class="tag" style="margin-left:8px;font-size:11px;color:var(--text-3)">按版本审核（version_id 必填）· 自审禁止</span><span class="x" onclick="document.getElementById('modal-r').classList.remove('show')">✕</span></div>
+    <div class="mb">
+      <div class="detail-head">
+        <div class="ic">预览</div>
+        <div><div class="nm" id="rvNm">boss_dragon_v2.fbx</div>
+        <div class="path">models/ · 3D 模型 · 86 MB · 待审版本 v5</div></div>
+        <div class="ops"><button class="btn" onclick="toast('预览/下载该待审版本：仅上传者与审核权角色可见（按版本遮蔽口径）')">预览此版本</button></div>
+      </div>
+      <div class="detail-wrap">
+        <div>
+          <div class="card" style="margin-bottom:12px"><h3>提交记录</h3><div class="body">
+            <div class="kv"><span class="k">提交人</span><span class="v">阿尔法 · 2026-12-04 11:20</span></div>
+            <div class="kv"><span class="k">版本说明</span><span class="v">v5：材质通道修正（备注由上传者填写）</span></div>
+            <div class="kv"><span class="k">上一版结论</span><span class="v">v4 通过（继承结论为 F6.4 可配项，默认关）</span></div>
+          </div></div>
+          <div class="card"><h3>技术规范报告 <span class="tag">R1 只读</span></h3><div class="body">
+            <div class="kv"><span class="k">面数上限</span><span class="v"><span class="pill ok">通过</span></span></div>
+            <div class="kv"><span class="k">命名规范</span><span class="v"><span class="pill ok">通过</span></span></div>
+          </div></div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:12px"><h3>审核记录 <span class="tag">双轨留痕</span></h3><div class="body">
+            <div class="kv"><span class="k">业务轨</span><span class="v">AssetReview（结论枚举 pass/reject，随版本留存不可改）</span></div>
+            <div class="kv"><span class="k">安全轨</span><span class="v">M6 审计日志（审核动作入 F6.2，两轨不可互替）</span></div>
+          </div></div>
+          <div class="card"><h3>审核操作</h3><div class="body">
+            <div class="field"><label>退回意见（退回时必填；通过时留空）</label><textarea rows="2" placeholder="退回意见将显性展示在素材详情，上传者可修改后重新提交"></textarea></div>
+            <div class="errdemo" id="err-3006"><b>3006 审核流状态不允许</b>：无审核权角色执行审核动作（含自审禁止——上传者不得审核本人素材，角色分离原则）</div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+    <div class="mf">
+      <button class="btn" onclick="demoErr('err-3006')">演示 3006</button>
+      <button class="btn danger" onclick="toast('退回：意见必填；素材转草稿，上传者可见并可修改后重新提交（M3 状态机）');document.getElementById('modal-r').classList.remove('show')">退回（附意见）</button>
+      <button class="btn primary" onclick="toast('通过：版本转正常，全项目按权限可见；双轨留痕');document.getElementById('modal-r').classList.remove('show')">通过</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 3007 版本冲突模态（R3 乐观并发，16 §四.5） ========== -->
+<div class="modal-mask" id="modal-conflict">
+  <div class="modal" style="width:540px">
+    <div class="mh">版本冲突 <span class="tag" style="margin-left:8px;font-size:11px;color:var(--text-3)">3007 · R3 乐观并发（20 v1.2 新增码）</span><span class="x" onclick="document.getElementById('modal-conflict').classList.remove('show')">✕</span></div>
+    <div class="mb">
+      <div class="kv"><span class="k">服务端响应</span><span class="v"><code>{"code":3007,"message":"素材已更新至 v5","data":{"current_version":5}}</code></span></div>
+      <div class="kv"><span class="k">信封依据</span><span class="v">失败信封冲突类例外：data 携带上下文对象（20 §二）；HTTP 409</span></div>
+      <div class="kv"><span class="k">本地基线</span><span class="v">请求携带 last_seen_version=4；本地缓存只读不回推（R3）</span></div>
+      <div style="margin-top:10px;font-size:12.5px">素材已更新至 <b>v5</b>。你可以：</div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn primary" onclick="toast('仍要上传：按同目录同名自动成新版本语义提交（服务端口径）');document.getElementById('modal-conflict').classList.remove('show')">仍要上传（成新版本）</button>
+        <button class="btn" onclick="toast('先查看最新：刷新详情页至 v5 后再决定');document.getElementById('modal-conflict').classList.remove('show')">先查看最新</button>
+      </div>
+    </div>
+    <div class="mf"><button class="btn" onclick="document.getElementById('modal-conflict').classList.remove('show')">取消</button></div>
+  </div>
+</div>
+
+<!-- ========== 彻底删除二次确认模态（回收站） ========== -->
+<div class="modal-mask" id="modal-purge">
+  <div class="modal" style="width:480px">
+    <div class="mh">彻底删除确认 <span class="tag" style="margin-left:8px;font-size:11px;color:var(--text-3)">M6 F6.1 · 二次确认</span><span class="x" onclick="document.getElementById('modal-purge').classList.remove('show')">✕</span></div>
+    <div class="mb">
+      <div style="font-size:12.5px;margin-bottom:8px">将彻底删除「<b id="purgeNm">—</b>」，此操作<b style="color:var(--danger)">不可恢复</b>：</div>
+      <div class="chk rej"><span class="st">⛔</span><div><b>对象存储清理</b><br><span class="t">FileBlob ref_count 归零才删除 RustFS 对象；删除失败记待清理队列，重试至最终一致（M6 异常 5）</span></div></div>
+      <div class="chk warn"><span class="st">⚠</span><div><b>名称释放</b><br><span class="t">彻底删除后释放素材名（唯一约束）；同目录同名素材此前走「自动成新版本」不触发名称占用码（3004）</span></div></div>
+    </div>
+    <div class="mf"><button class="btn" onclick="document.getElementById('modal-purge').classList.remove('show')">取消</button><button class="btn danger" onclick="toast('已彻底删除（演示）：写审计日志（必记七类之「彻底删除」）');document.getElementById('modal-purge').classList.remove('show')">确认彻底删除</button></div>
+  </div>
+</div>
+
+<!-- ========== 视图 E：上传向导（模态） ========== -->
+<div class="modal-mask show" id="modal-e" style="position:static">
+  <div class="modal" style="width:640px;margin:0 auto">
+    <div class="mh">上传向导 <span class="x" onclick="toast('原型演示：模态可关闭')">✕</span></div>
+    <div class="mb">
+      <div class="step"><div class="s done">1 选择与本地哈希</div><div class="s on">2 预检三连</div><div class="s">3 入队传输</div></div>
+      <div class="card" style="margin-bottom:12px"><div class="body">
+        <div class="kv"><span class="k">本地预计算</span><span class="v">SHA-256 已完成 <span class="pill ok">0.6s</span>（不占服务端 CPU）</span></div>
+        <div class="kv"><span class="k">秒传预检</span><span class="v"><span class="pill ok">命中</span> 「内容已存在，已为您创建新版本 v4」<span class="pill">不暴露他人素材来源</span></span></div>
+        <div class="kv"><span class="k">拖拽传参语义</span><span class="v">仅传文件路径元数据（不传目录结构）→ 空目录不建素材记录</span></div>
+      </div></div>
+      <div class="chk ok"><span class="st">✅</span><div><b>大小校验</b><br><span class="t">12.4 MB ≤ 单文件上限（G-B01：阈值随配置定值，本原型不预演具体默认值）</span></div></div>
+      <div class="chk warn"><span class="st">⚠</span><div><b>重名提醒</b>（M3 方案 A 可选开关，P7 设置）<br><span class="t">目标目录 art/textures/hero 已存在素材「hero_knight_01.psd」，本次上传将生成新版本 v3→v4——告知性提示，不阻断（自动成版本是已确认语义）；开关关闭时不提示</span></div></div>
+      <div class="chk warn"><span class="st">⚠</span><div><b>命名规范</b><br><span class="t">hero_knight_01.psd 符合七条命名总则，无警告</span></div></div>
+      <div class="chk rej"><span class="st">⛔</span><div><b>zip 内容</b><br><span class="t">示例：空 zip 拒绝（G-D05 定稿）；0 字节文件客户端侧先行拦阻</span></div></div>
+    </div>
+    <div class="mf"><button class="btn" onclick="toast('回到上一步')">上一步</button><button class="btn primary" onclick="toast('示意：入队传输 → 视图 F 查看队列')">入队传输</button></div>
+  </div>
+</div>
+
+<!-- ========== 视图 F：传输队列 ========== -->
+<section class="view" id="v-f">
+  <div class="queue-panel">
+    <div>
+      <div class="card">
+        <h3>传输任务 <span class="tag">断点续传位图 · 重试上限 3 次</span></h3>
+        <div class="body">
+          <div class="qitem">
+            <div class="r1"><span class="dir up">↑ 上传</span><span class="nm">hero_knight_01.psd</span><span class="st"><span class="pill accent">传输中 40%</span></span></div>
+            <div class="bar"><div class="seg" style="width:38%"></div><div class="seg pause" style="width:2%"></div></div>
+            <div class="r2"><span>块 32/80</span><span>18.2 MB/s</span><span class="bitmap" id="bm1"></span></div>
+          </div>
+          <div class="qitem">
+            <div class="r1"><span class="dir up">↑ 上传</span><span class="nm">ui_export_master.zip</span><span class="st"><span class="pill accent">传输中 12%</span></span></div>
+            <div class="bar"><div class="seg" style="width:10%"></div><div class="seg pause" style="width:2%"></div></div>
+            <div class="r2"><span>块 4/32</span><span>15.7 MB/s</span><span class="bitmap" id="bm2"></span></div>
+          </div>
+          <div class="qitem">
+            <div class="r1"><span class="dir up">↑ 上传</span><span class="nm">desert_set_retire.blend</span><span class="st"><span class="pill warn">失败 · 重试 2/3</span></span></div>
+            <div class="bar"><div class="seg done" style="width:66%"></div><div class="seg fail" style="width:4%"></div></div>
+            <div class="r2"><span>块 42/64 已确认</span><span>超时：60s</span><span class="bitmap" id="bm3"></span><button class="btn" style="padding:2px 10px;font-size:11px" onclick="toast('示意：重试该任务')">重试</button><button class="btn" style="padding:2px 10px;font-size:11px" onclick="toast('示意：转手动')">转手动</button></div>
+          </div>
+          <div class="qitem">
+            <div class="r1"><span class="dir dl">↓ 下载</span><span class="nm">批量 zip（8 个素材 · 服务端流式打包）</span><span class="st"><span class="pill accent">打包中</span></span></div>
+            <div class="bar"><div class="seg" style="width:5%"></div></div>
+            <div class="r2"><span>服务端打包进度，客户端只收流</span></div>
+          </div>
+          <div class="qitem">
+            <div class="r1"><span class="dir dl">↓ 下载</span><span class="nm">sketch_file.png</span><span class="st"><span class="pill ok">已完成</span></span></div>
+            <div class="bar"><div class="seg done" style="width:100%"></div></div>
+            <div class="r2"><span>2.1 MB · 1.4s</span></div>
+          </div>
+          <div class="legend">
+            <span><i style="background:var(--accent)"></i>已确认块</span>
+            <span><i style="background:var(--danger)"></i>失败块</span>
+            <span><i style="background:var(--warn)"></i>待重传块</span>
+            <span>重启后任务恢复为「暂停-待续传」态（用户手动继续，不含凭据）</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:14px">
+        <h3>降级与恢复</h3>
+        <div class="body">
+          <div style="margin-bottom:10px"><button class="btn warn" onclick="toggleOffline()">切换 RustFS 离线降级演示</button></div>
+          <div class="kv"><span class="k">降级规则</span><span class="v">health 报存储不可用 → 任务转待同步 → 恢复后补写</span></div>
+          <div class="kv"><span class="k">未认证态</span><span class="v">Token 过期 → 传输任务暂停（非静默丢弃），引导重登后继续</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>本地缓存（14 §五.4）</h3>
+        <div class="body">
+          <div class="kv"><span class="k">命名</span><span class="v">按 hash 命名，重启失效不校验来源（hash 即校验）</span></div>
+          <div class="kv"><span class="k">清理</span><span class="v">LRU，上限为配置项（本机设置）</span></div>
+          <div class="kv"><span class="k">占用</span><span class="v">128 MB / 2048 MB</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 视图 G：审核台（P8，16 v1.9 新增） ========== -->
+<section class="view" id="v-g">
+  <div class="card" style="margin-bottom:14px">
+    <h3>我的审核 · 待审版本队列 <span class="tag">M3 F3.10 · 按版本审核 · 自审禁止 · 审核记录双轨留痕（AssetReview + M6 审计 F6.2）</span></h3>
+    <div class="body">
+      <div class="filters" style="margin-bottom:12px">
+        <span class="lbl">项目：</span><span class="chip on">星轨计划</span><span class="chip">全部（系统管理员全局）</span>
+        <span class="sort">状态 <select><option>待审</option><option>已处理</option></select></span>
+      </div>
+      <div class="rq self" title="本人提交不得审核（角色分离原则）">
+        <div><div class="nm">hero_knight_02.psd <span class="pill warn">待审 v4</span></div>
+        <div class="meta">art/textures/hero · 图像 · 12.4 MB · 提交人：忧郁的菠菜（本人）· 2026-12-04 14:02（UTC→本地）</div></div>
+        <div class="ops"><span class="pill">本人提交 · 自审禁止</span></div>
+      </div>
+      <div class="rq" onclick="openReview('boss_dragon_v2.fbx')">
+        <div><div class="nm">boss_dragon_v2.fbx <span class="pill warn">待审 v5</span></div>
+        <div class="meta">models/ · 3D 模型 · 86 MB · 提交人：阿尔法 · 2026-12-04 11:20</div></div>
+        <div class="ops"><button class="btn" style="padding:4px 12px;font-size:12px" onclick="event.stopPropagation();openReview('boss_dragon_v2.fbx')">审核</button></div>
+      </div>
+      <div class="rq" onclick="openReview('ui_menu_atlas.png')">
+        <div><div class="nm">ui_menu_atlas.png <span class="pill warn">待审 v2</span></div>
+        <div class="meta">ui_export/ · UI · 3.1 MB · 提交人：伽马 · 2026-12-03 18:44</div></div>
+        <div class="ops"><button class="btn" style="padding:4px 12px;font-size:12px" onclick="event.stopPropagation();openReview('ui_menu_atlas.png')">审核</button></div>
+      </div>
+      <div class="rq done">
+        <div><div class="nm">theme_bgm_v3.ogg <span class="pill ok">已通过 v3</span></div>
+        <div class="meta">audio/bgm/ · 音频 · 24 MB · 提交人：贝塔 · 2026-12-02 09:10 · 审核人：我（忧郁的菠菜）· 意见：音量合规</div></div>
+        <div class="ops"><span class="pill">已处理</span></div>
+      </div>
+      <div class="empty">空态示意：无待审版本时本区显示「暂无待审版本」；待审版本仅上传者与审核权角色可见（R2 服务端收敛，客户端只渲染不下判断）</div>
+      <div style="font-size:11.5px;color:var(--text-3);margin-top:10px">入口规则：「我的审核」仅在服务端下发角色含审核职能时渲染（左栏 · 越权入口不渲染，H4）；审核人账号禁用时其待审单转派项目管理员（M3 异常场景）。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 视图 H：系统管理（P9，16 v1.9 新增 · 仅系统管理员） ========== -->
+<section class="view" id="v-h">
+  <div class="card">
+    <h3>系统管理 <span class="tag">M6 + M1 F1.2 · 仅系统管理员（越权入口不渲染）</span></h3>
+    <div class="body">
+      <div class="tabs">
+        <div class="t on" data-t="h-u" onclick="showTab('h-u')">账户管理</div>
+        <div class="t" data-t="h-a" onclick="showTab('h-a')">审计日志</div>
+        <div class="t" data-t="h-s" onclick="showTab('h-s')">存储统计</div>
+        <div class="t" data-t="h-c" onclick="showTab('h-c')">系统配置</div>
+        <div class="t" data-t="h-e" onclick="showTab('h-e')">资产导出</div>
+        <div class="t" data-t="h-g" onclick="showTab('h-g')">游戏接入</div>
+      </div>
+
+      <div class="tabpane on" id="h-u">
+        <div class="filters" style="margin-bottom:12px"><span class="lbl">账户列表</span><span class="sort">状态 <select><option>全部</option><option>启用</option><option>停用</option></select></span><button class="btn primary" style="padding:5px 12px;font-size:12px" onclick="toast('创建账户：username 唯一约束冲突显式拒绝（M1 异常 6），不覆盖不模糊处理')">＋ 创建账户</button></div>
+        <table class="tbl"><tr><th>账号</th><th>显示名</th><th>全局角色</th><th>状态</th><th>最近登录</th><th>操作</th></tr>
+        <tr><td>spinch</td><td>忧郁的菠菜</td><td><span class="pill accent">系统管理员</span></td><td><span class="pill ok">启用</span></td><td>2026-12-04 19:02</td><td><button class="btn" style="padding:3px 10px;font-size:11.5px" onclick="toast('重置密码：写审计日志（F6.2）')">重置密码</button></td></tr>
+        <tr><td>alpha</td><td>阿尔法</td><td><span class="pill">成员</span></td><td><span class="pill ok">启用</span></td><td>2026-12-04 14:31</td><td><button class="btn" style="padding:3px 10px;font-size:11.5px" onclick="toast('禁用：服务端主动断开其活跃连接（M1 S5）')">禁用</button></td></tr>
+        <tr><td>quit</td><td>离职测试</td><td><span class="pill">成员</span></td><td><span class="pill danger">禁用</span></td><td>—</td><td><button class="btn" style="padding:3px 10px;font-size:11.5px" onclick="toast('启用：双向状态，仅系统管理员触发（M1 §3）')">启用</button></td></tr></table>
+        <div style="font-size:11.5px;color:var(--text-3);margin-top:10px">账户不提供物理删除，统一用「禁用」避免孤儿数据（M1 §3）；创建/编辑/禁用/重置密码均写审计（必记七类之「权限与成员变更」不可关）。</div>
+      </div>
+
+      <div class="tabpane" id="h-a">
+        <div class="filters" style="margin-bottom:12px">
+          <span class="lbl">项目</span><select style="padding:5px 8px;border:1px solid var(--border-strong);border-radius:7px;font-size:12px"><option>全部</option><option>星轨计划</option></select>
+          <span class="lbl">用户</span><select style="padding:5px 8px;border:1px solid var(--border-strong);border-radius:7px;font-size:12px"><option>全部</option><option>spinch</option><option>alpha</option></select>
+          <span class="lbl">动作</span><select style="padding:5px 8px;border:1px solid var(--border-strong);border-radius:7px;font-size:12px"><option>全部</option><option>登录/登出</option><option>权限与成员变更</option><option>强制解锁</option><option>彻底删除</option><option>配置变更</option><option>授权变更</option><option>审核动作</option></select>
+          <span class="lbl">时间窗</span><select style="padding:5px 8px;border:1px solid var(--border-strong);border-radius:7px;font-size:12px"><option>近 24h</option><option>近 7 天</option><option>近 30 天</option></select>
+        </div>
+        <table class="tbl"><tr><th>时间（UTC→本地）</th><th>用户</th><th>动作</th><th>对象</th><th>项目</th><th>详情</th></tr>
+        <tr><td>2026-12-04 19:02</td><td>spinch</td><td><span class="pill danger">登录</span></td><td>session</td><td>—</td><td>成功签发 Token（必记七类）</td></tr>
+        <tr><td>2026-12-04 15:47</td><td>spinch</td><td><span class="pill danger">强制解锁</span></td><td>map_forest.blend</td><td>星轨计划</td><td>锁定人 alpha，到期前强制解锁（必记七类）</td></tr>
+        <tr><td>2026-12-04 14:05</td><td>spinch</td><td><span class="pill">审核动作</span></td><td>hero_knight_01.psd v3</td><td>星轨计划</td><td>结论通过（业务轨 AssetReview 双轨留痕）</td></tr>
+        <tr><td>2026-12-04 11:20</td><td>alpha</td><td><span class="pill accent">上传</span></td><td>boss_dragon_v2.fbx v5</td><td>星轨计划</td><td>默认记录类，可配置关闭（G-D04）</td></tr>
+        <tr><td>2026-12-03 22:13</td><td>alpha</td><td><span class="pill danger">权限变更</span></td><td>project_member</td><td>星轨计划</td><td>gamma 角色 成员→项目管理员（必记七类）</td></tr></table>
+        <div style="font-size:11.5px;color:var(--text-3);margin-top:10px">只增不改、按保留期归档（默认 180 天，配置项）；必记七类不可关 + 上传/下载两类默认记录可配置关闭（G-D04 定稿）；X-Trace-Id 与 detail_json 上下文对齐（20 §二）。</div>
+      </div>
+
+      <div class="tabpane" id="h-s">
+        <div class="statrow">
+          <div class="stat"><div class="k">RustFS 总容量</div><div class="v">2.0 TB</div></div>
+          <div class="stat"><div class="k">逻辑总量（素材版本计）</div><div class="v">1.6 TB</div></div>
+          <div class="stat"><div class="k">物理占用（RustFS）</div><div class="v">1.1 TB</div></div>
+          <div class="stat"><div class="k">去重节省量（逻辑−物理）</div><div class="v" style="color:var(--ok)">0.5 TB</div></div>
+        </div>
+        <div class="detail-wrap">
+          <div class="card"><h3>项目占用 Top <span class="tag">聚合查询</span></h3><div class="body">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px"><span style="width:90px">星轨计划</span><span class="hbar" style="flex:1"><i style="width:72%"></i></span><span>790 GB</span></div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px"><span style="width:90px">深渊回廊</span><span class="hbar" style="flex:1"><i style="width:41%"></i></span><span>450 GB</span></div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px"><span style="width:90px">测试工程</span><span class="hbar" style="flex:1"><i style="width:9%"></i></span><span>100 GB</span></div>
+          </div></div>
+          <div class="card"><h3>类型分布 <span class="tag">12 大类（dict 下发）</span></h3><div class="body">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px"><span style="width:90px">3D 模型</span><span class="hbar" style="flex:1"><i style="width:64%"></i></span><span>640 GB</span></div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px"><span style="width:90px">图像</span><span class="hbar" style="flex:1"><i style="width:52%"></i></span><span>520 GB</span></div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px"><span style="width:90px">动画</span><span class="hbar" style="flex:1"><i style="width:28%"></i></span><span>280 GB</span></div>
+            <div style="display:flex;align-items:center;gap:10px;font-size:12px"><span style="width:90px">音频</span><span class="hbar" style="flex:1"><i style="width:12%"></i></span><span>120 GB</span></div>
+          </div></div>
+        </div>
+      </div>
+
+      <div class="tabpane" id="h-c">
+        <table class="tbl"><tr><th>配置域</th><th>项</th><th>值（示意）</th><th>说明</th></tr>
+        <tr><td>传输</td><td>分块大小</td><td>4 MB</td><td>阈值外置；缺必填显式失败，不兜底默认</td></tr>
+        <tr><td>锁定</td><td>锁定过期时长</td><td>72 h</td><td>自动过期 + 强制解锁双保险（M4）</td></tr>
+        <tr><td>校验</td><td>格式白名单（12 大类格式集）</td><td>dict 托管</td><td>M5 F5.4；规则集外置（M6 F6.4 托管）</td></tr>
+        <tr><td>认证</td><td>登录锁定策略</td><td>5 次 / 10 分钟</td><td>按账号计数、固定窗口、成功后清零（M1）</td></tr>
+        <tr><td>回收站</td><td>保留期</td><td>180 天</td><td>到期由自动清理任务处理（F6.5，P2）</td></tr>
+        <tr><td>存储</td><td>RustFS 连接</td><td>endpoint / bucket 配置项</td><td><b>AK/SK 经环境变量注入，不落库明文</b>（M6 §2 SystemConfig）</td></tr>
+        <tr><td>迁移</td><td>Flyway 参数</td><td>基线版本 / 目标版本</td><td>clean/repair 生产禁用；脚本随发布物打包（F6.8）</td></tr></table>
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap">
+          <button class="btn" onclick="demoErr('err-cfg')">演示「缺必填显式失败」</button>
+          <span style="font-size:11.5px;color:var(--text-3)">配置项/字典一律外部化（用户全局规则）——原型不预演任何生产默认值</span>
+        </div>
+        <div class="errdemo" id="err-cfg"><b>配置缺失显式失败</b>：缺少必填配置项（如 RustFS endpoint）时服务端启动显式失败并指明缺失键名，<b>不做任何兜底默认</b>（02 §约束声明）</div>
+      </div>
+
+      <div class="tabpane" id="h-e">
+        <div class="detail-wrap">
+          <div class="card"><h3>资产清单视图</h3><div class="body" style="font-size:12px">项目内资产一行一素材：大类/目录/标签/授权状态/当前版本号/大小。固定核心列不可取消（保证盘点口径一致）+ 可配扩展列按需勾选。</div></div>
+          <div class="card"><h3>版本历史视图</h3><div class="body" style="font-size:12px">指定素材或项目全量版本记录：版本号/变更类型/上传人/时间/大小/哈希前 8 位。</div></div>
+          <div class="card"><h3>授权台账视图</h3><div class="body" style="font-size:12px">THIRD_PARTY/FONT/外购 AUDIO 全量授权字段 + 到期状态（对接 F5.6 到期扫描）——含敏感授权信息，限项目管理员/系统管理员导出。</div></div>
+          <div class="card"><h3>工程口径</h3><div class="body" style="font-size:12px">CSV · UTF-8 with BOM（Excel 直开兼容）· 字段逗号/引号转义 · 时间列 UTC 存储格式（G-D06）· 首行字段名；流式分批拉取，不全量进内存；产物落临时目录，超期由自动清理回收。</div></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" onclick="toast('导出任务已入下载队列——视图 F 可见进度（M6：导出任务化复用 F3.4）')">发起导出（入队）</button>
+          <button class="btn" onclick="demoErr('err-tpl')">演示「模板缺失显式失败」</button>
+          <span style="font-size:11.5px;color:var(--text-3)">导出模板定义存 SystemConfig，<b>模板缺失时显式失败，不内置默认模板兜底</b>（反硬编码）</span>
+        </div>
+        <div class="errdemo" id="err-tpl"><b>导出模板缺失</b>：未配置导出模板（SystemConfig 无对应键）——显式失败并指明缺失模板名，不使用内置默认模板兜底（M6 F6.3 设计要点）</div>
+        <div style="font-size:11.5px;color:var(--text-3);margin-top:10px">权限边界：导出严格按 project_id 过滤（同 F2.4 隔离原则）；每次导出记审计日志（操作人/项目/视图类型/行数，纳入 F6.2）。</div>
+      </div>
+
+      <div class="tabpane" id="h-g">
+        <div class="filters" style="margin-bottom:12px"><span class="lbl">游戏接入管理</span><span class="tag" style="font-size:11px">M2 S7 / M6 F6.9 · v1.3</span></div>
+        <table class="tbl"><tr><th>游戏（game_code）</th><th>绑定项目</th><th>状态</th><th>密钥前缀</th><th>过期</th><th>最后使用</th><th>操作</th></tr>
+          <tr><td>starray（星轨计划 Online）</td><td>星轨计划</td><td><span class="pill ok">启用</span></td><td><code>hk_a3f9…</code></td><td>—</td><td>2026-12-05 02:14</td><td><button class="btn" style="padding:3px 10px;font-size:11px">吊销</button> <button class="btn" style="padding:3px 10px;font-size:11px" onclick="toast('已停用该游戏——其全部密钥链路即时阻断（A7 判定 game.status=启用）；重新启用后恢复')">停用</button></td></tr>
+          <tr><td>abyssrun（深渊回廊）</td><td>深渊回廊</td><td><span class="pill ok">启用</span></td><td><code>hk_7c21…</code></td><td>2027-03-01</td><td>2026-12-04 21:37</td><td><button class="btn" style="padding:3px 10px;font-size:11px">轮换</button> <button class="btn" style="padding:3px 10px;font-size:11px" onclick="toast('已停用该游戏——其全部密钥链路即时阻断（A7 判定 game.status=启用）；重新启用后恢复')">停用</button></td></tr>
+          <tr><td>testgame（联调测试）</td><td>测试工程</td><td><span class="pill danger">已吊销</span></td><td><code>hk_b82e…</code></td><td>—</td><td>—</td><td>—</td></tr></table>
+        <div style="font-size:11.5px;color:var(--text-3);margin-top:10px">明文密钥仅在创建成功响应中展示一次，之后只能看到 8 位前缀；密钥 SHA-256 散列落库（不存不明文不进日志）。**游戏停用/启用**：停用即阻断该游戏全部密钥链路（A7 判定补 game.status=启用，R23 口径），即时生效；启用/停用写审计（必记七类）。吊销即时生效（下次调用即 1004 拒绝）；创建/轮换/吊销写审计（必记七类）。游戏服务端仅可调只读端点族（检索/详情/下载/批量打包），写端点一律 1006 拒绝（20 §二）。</div>
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" onclick="toast('已为所选游戏创建密钥并绑定项目——明文仅本次展示（示意）')">创建密钥（选游戏即选项目）</button>
+          <button class="btn" onclick="demoErr('err-key')">演示「吊销后调用被拒绝」</button>
+        </div>
+        <div class="errdemo" id="err-key"><b>密钥已吊销</b>：该密钥状态=已吊销，服务端鉴权直接拒绝（错误码 1004，与「会话失效」同码不同因，detail 区分）。游戏方凭该密钥的检索/下载请求立即失败，不留宽限期。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 视图 I：回收站（16 v1.9 新增） ========== -->
+<section class="view" id="v-i">
+  <div class="card">
+    <h3>回收站 <span class="tag">M6 S2 · <span id="recycleScope2">项目级</span>视图 · 恢复 / 彻底删除</span></h3>
+    <div class="body">
+      <div class="filters" style="margin-bottom:12px">
+        <span class="lbl">项目筛选（全局视图可见）</span><select style="padding:5px 8px;border:1px solid var(--border-strong);border-radius:7px;font-size:12px"><option>星轨计划</option><option>深渊回廊</option></select>
+        <span class="lbl">排序</span><select style="padding:5px 8px;border:1px solid var(--border-strong);border-radius:7px;font-size:12px"><option>删除时间</option><option>名称</option><option>大小</option></select>
+      </div>
+      <div class="rq" style="cursor:default">
+        <div><div class="nm">old_boss_rig.fbx <span class="pill">3D 模型</span></div>
+        <div class="meta">删除人：阿尔法 · 2026-12-01 10:22 · 所属项目：星轨计划 · 软删除不释放名称（唯一约束对回收站素材同样生效）</div></div>
+        <div class="ops"><button class="btn" style="padding:4px 12px;font-size:12px" onclick="toast('恢复：状态回正常；原目录已删则恢复至项目根目录并提示（M6 异常 1）')">恢复</button><button class="btn danger" style="padding:4px 12px;font-size:12px" onclick="purgeAsk('old_boss_rig.fbx')">彻底删除</button></div>
+      </div>
+      <div class="rq" style="cursor:default">
+        <div><div class="nm">tmp_concept_v1.psd <span class="pill">图像</span></div>
+        <div class="meta">删除人：伽马 · 2026-11-28 16:40 · 所属项目：星轨计划</div></div>
+        <div class="ops"><button class="btn" style="padding:4px 12px;font-size:12px" onclick="toast('恢复')">恢复</button><button class="btn danger" style="padding:4px 12px;font-size:12px" onclick="purgeAsk('tmp_concept_v1.psd')">彻底删除</button></div>
+      </div>
+      <div class="rq" style="cursor:default">
+        <div><div class="nm"> unused_voice_07.wav <span class="pill">音频</span></div>
+        <div class="meta">删除人：贝塔 · 2026-11-20 09:15 · 所属项目：深渊回廊（全局视图并列）</div></div>
+        <div class="ops"><button class="btn" style="padding:4px 12px;font-size:12px" onclick="toast('恢复')">恢复</button><button class="btn danger" style="padding:4px 12px;font-size:12px" onclick="purgeAsk('unused_voice_07.wav')">彻底删除</button></div>
+      </div>
+      <div class="empty">恢复遇名称被新素材占用（仅数据迁移场景）→ 恢复失败并提示联系项目管理员（M3 异常 11）；被锁定素材拒绝删除（须先解锁）。</div>
+      <div style="font-size:11.5px;color:var(--text-3);margin-top:10px">保留期默认 180 天（配置项）到期由自动清理任务处理（F6.5，P2）；自动清理与恢复竞态仅处理超保留期条目、执行前二次校验状态（M6 异常 2）。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 视图 A：连接页 ========== -->
+<section class="view" id="v-a">
+  <div class="connect-wrap">
+    <div class="card">
+      <h3>连接 hermitix 服务端 <span class="tag">14 §2.1 状态机 · 场景 23</span></h3>
+      <div class="body">
+        <div class="step"><div class="s on">态 1 自动发现</div><div class="s">态 2 多实例并列</div><div class="s">态 3 手动输入</div><div class="s">连接就绪 → 登录</div></div>
+
+        <div class="connect-state show" id="cs-1">
+          <div class="scanning"><div class="ani"></div>正在搜索局域网内的 hermitix 服务端…<div style="margin-top:6px;color:var(--text-3);font-size:11.5px">超时 n 秒（配置项）→ 自动转手动输入；「等不及了？」可随时转手动</div></div>
+          <div style="text-align:center"><button class="btn" onclick="csGo(3)">等不及，手动输入地址</button>
+          <button class="btn primary" style="margin-left:8px" onclick="csGo(2)">模拟发现 2 台</button></div>
+        </div>
+
+        <div class="connect-state" id="cs-2">
+          <div class="instance" onclick="toast('校验中…（原型不真实连接）');csGo(4)">
+            <div class="row1"><b>hermitix-星轨计划服务器</b><span class="pill ok">v1.4.0 最新</span></div>
+            <div class="meta">192.168.1.20:8080 · mDNS 实例 A · TXT 记录版本 1.4.0</div>
+          </div>
+          <div class="instance" onclick="toast('校验中…（原型不真实连接）');csGo(4)">
+            <div class="row1"><b>hermitix-测试服务器</b><span class="pill warn">v1.3.2</span></div>
+            <div class="meta">192.168.1.35:8080 · mDNS 实例 B · 有更高版本可选时不得自动连接此实例</div>
+          </div>
+          <div style="margin-top:10px"><button class="btn" onclick="csGo(1)">← 继续自动搜索</button><button class="btn" style="margin-left:8px" onclick="csGo(3)">都不可用，手动输入</button></div>
+        </div>
+
+        <div class="connect-state" id="cs-3">
+          <div class="field" id="addrField">
+            <label>服务端地址（上次成功值已本地记忆）</label>
+            <input id="addrInput" value="192.168.1.20:8080" placeholder="IP:端口">
+            <div class="err">连接失败：请检查地址与网络，或返回继续自动发现（失败停留本界面，不静默退出）</div>
+          </div>
+          <div class="field"><label>失败演示</label><button class="btn" onclick="failDemo()">模拟连接失败（显式报错 + 停留）</button></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn primary" onclick="csGo(4)">连接并校验（ping）</button>
+            <button class="btn" onclick="csGo(1)">← 重试自动发现</button>
+          </div>
+        </div>
+
+        <div class="connect-state" id="cs-4">
+          <div style="text-align:center;padding:26px 0">
+            <div style="font-size:30px;margin-bottom:8px">🔗</div>
+            <b>连接就绪</b> · ping 校验通过 · mDNS 注册注销钩子随服务端生命周期<p style="color:var(--text-3);font-size:11.5px;margin:6px 0">Token 认证机制与发现路径解耦（自动发现只解决「自动填地址」）</p>
+            <button class="btn primary" onclick="showView('b')">进入登录 →</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 视图 B：登录页 ========== -->
+<section class="view" id="v-b">
+  <div class="login-wrap">
+    <div class="login-brand"><div class="icon">H</div><b>hermitix 素材管理</b><div style="font-size:11.5px;color:var(--text-3)">客户端 1.0.0 · 已连接 192.168.1.20</div></div>
+    <div class="card"><div class="body">
+      <div class="field"><label>账号</label><input value="spinch" readonly></div>
+      <div class="field"><label>密码</label><input type="password" value="••••••" readonly></div>
+      <div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn primary" style="flex:1" onclick="showView('c')">登 录</button></div>
+      <div style="font-size:11.5px;color:var(--text-3)">登录成功后 Token 落本地受保护存储，重启可续期则免登；失败达阈值（配置项，默认 5 次/10 分钟）锁定（场景 2）</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+        <button class="btn" style="padding:4px 10px;font-size:11.5px" onclick="demoErr('err-1001')">演示 1001 凭据无效</button>
+        <button class="btn" style="padding:4px 10px;font-size:11.5px" onclick="demoErr('err-1002')">演示 1002 账户禁用</button>
+        <button class="btn" style="padding:4px 10px;font-size:11.5px" onclick="demoErr('err-1003')">演示 1003 失败超限锁定</button>
+      </div>
+      <div class="errdemo" id="err-1001"><b>1001 凭据无效</b>：用户名不存在或密码错误——提示重试，<b>不计锁定</b>（20 §三 3.1）</div>
+      <div class="errdemo" id="err-1002"><b>1002 账户禁用</b>：status=禁用的账号不可登录——提示联系系统管理员（M1 S5；禁用时服务端主动断开活跃连接）</div>
+      <div class="errdemo" id="err-1003"><b>1003 登录失败超限</b>：连续失败超阈值，按锁定窗口拒绝登录（默认 5 次/10 分钟，阈值外置配置；按账号计数、成功后清零、固定窗口不延长——M1 异常 1）</div>
+      <div style="margin-top:10px"><button class="btn" onclick="showView('a')">← 返回连接页</button></div>
+    </div></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="card"><div class="body">
+    <b>原型验证假设（16-端侧详设 §一）：</b>H1 四区承载全部 M1~M6 客户端触点 / H2 连接三路径两步入达 / H3 上传三段式+队列三态可读 / H4 越权入口不渲染（换角色视角「访客」观察主窗口操作位）/ H5 详情五要素分区不拥挤。走查结论将记录于 16-端侧详设修订记录。
+  </div></div>
+  <div class="card" style="margin-top:10px"><div class="body">
+    <b>本原型演示的错误码（20 §三，v1.2 共六类 29 项）：</b>
+    1001 凭据无效（不计锁定）/ 1002 账户禁用 / 1003 登录失败超限（锁定窗口）——视图 B 演示；
+    3002 素材锁定中（不提供客户端绕过）——视图 D 锁定分区演示；
+    3006 审核流状态不允许（含自审禁止）——视图 G 审核详情模态演示；
+    3007 版本冲突（R3 乐观并发，data 携带 current_version，两按钮对话框）——视图 D 操作区演示。
+    其余错误码（1xxx 会话类/2xxx 参数类/4xxx 资源类/5xxx 服务端类/6xxx 文件体类）按 20 §三 客户端口径呈现，原型不逐一演示。
+  </div></div>
+</footer>
+
+<script>
+// ---------- 视图切换 ----------
+function showView(v){
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('show', s.id==='v-'+v));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active', b.dataset.v===v));
+}
+document.getElementById('nav').addEventListener('click', e=>{ if(e.target.dataset.v) showView(e.target.dataset.v); });
+function csGo(n){
+  [1,2,3,4].forEach(i=>document.getElementById('cs-'+i).classList.toggle('show', i===n));
+  document.querySelectorAll('.connect-wrap .step .s').forEach((s,i)=>s.classList.toggle('on', i===n-1));
+}
+function failDemo(){ document.getElementById('addrField').classList.add('err'); }
+function toast(m){ alert(m); }
+
+// ---------- 角色视角（H4） ----------
+const ROLE = {
+  member:{ops:'<button class="btn primary" style="padding:4px 12px;font-size:12px">下载当前版本</button><button class="btn" style="padding:4px 12px;font-size:12px">锁定</button><button class="btn" style="padding:4px 12px;font-size:12px">上传新版本</button>', lock:'<button class="btn" style="padding:4px 12px;font-size:12px">锁定</button>', rollback:'none', review:false},
+  padmin:{ops:'<button class="btn primary" style="padding:4px 12px;font-size:12px">下载当前版本</button><button class="btn" style="padding:4px 12px;font-size:12px">强制解锁</button>', lock:'<button class="btn danger" style="padding:4px 12px;font-size:12px">强制解锁（项目内）</button>', rollback:'show', review:true},
+  admin:{ops:'<button class="btn primary" style="padding:4px 12px;font-size:12px">下载当前版本</button><button class="btn" style="padding:4px 12px;font-size:12px">删除/恢复</button>', lock:'<button class="btn danger" style="padding:4px 12px;font-size:12px">强制解锁</button>', rollback:'show', review:true},
+  guest:{ops:'<button class="btn primary" style="padding:4px 12px;font-size:12px">下载当前版本</button>', lock:'<span class="pill">只读</span>', rollback:'none', review:false}
+};
+const ROLE_NAME = {member:'成员', padmin:'项目管理员', admin:'系统管理员', guest:'访客'};
+function switchRole(r){
+  document.getElementById('rolePill').textContent = ROLE_NAME[r];
+  // H4：越权入口不渲染——访客无上传按钮
+  document.getElementById('uploadBtn').style.display = (r==='guest')?'none':'inline-flex';
+  renderGrid(r);
+  const o = ROLE[r];
+  document.getElementById('detailOps').innerHTML = o.ops + (o.rollback==='show' ? '<button class="btn rollback" style="padding:4px 12px;font-size:12px" onclick="toast(\'确认：将生成新版本指向历史内容，版本链只增不减\')">回滚</button>' : '');
+  document.getElementById('lockOps').innerHTML = o.lock;
+  document.getElementById('reviewEntry').style.display = (r==='padmin'||r==='admin')?'':'none';
+  // P8/P9/I 权限外显（H4：越权入口不渲染——按服务端下发权限矩阵渲染）
+  var isAdmin = (r==='admin'), isReviewer = (r==='admin' || r==='padmin');
+  document.getElementById('nav-g').style.display = isReviewer ? '' : 'none';
+  document.getElementById('nav-h').style.display = isAdmin ? '' : 'none';
+  document.getElementById('nav-i').style.display = isReviewer ? '' : 'none';
+  document.getElementById('reviewEntry').style.display = isReviewer ? '' : 'none';
+  document.getElementById('recycleEntry').style.display = isReviewer ? '' : 'none';
+  document.getElementById('recycleScope').textContent = isAdmin ? '全局' : '项目级';
+  document.getElementById('recycleScope2').textContent = isAdmin ? '全局' : '项目级';
+  // 切到无权限角色时，若正停留在不可见视图则回主窗口
+  var cur = document.querySelector('.view.show');
+  if (cur && ((!isAdmin && cur.id==='v-h') || (!isReviewer && (cur.id==='v-g' || cur.id==='v-i')))) showView('c');
+  // 顶栏版本提示位示例（登录后可见）
+  document.getElementById('verTip2').style.display = (r!=='guest')?'flex':'none';
+}
+
+// ---------- 示意数据渲染 ----------
+const ASSETS = [
+  {nm:'hero_knight_01.psd', cat:'图像', st:'正常', badges:[]},
+  {nm:'boss_dragon_v2.fbx', cat:'3D 模型', st:'正常', badges:[]},
+  {nm:'ui_menu_atlas.png', cat:'UI', st:'正常', badges:[]},
+  {nm:'attack_anim.spine', cat:'动画', st:'正常', badges:[]},
+  {nm:'vfx_fire_muzzle.unitypackage', cat:'第三方', st:'临期授权', badges:['auth'], auth:true},
+  {nm:'theme_bgm_v3.ogg', cat:'音频', st:'正常', badges:[]},
+  {nm:'vfx_slash_01.asset', cat:'特效', st:'正常', badges:[]},
+  {nm:'cutscene_intro.mp4', cat:'视频', st:'正常', badges:[]},
+  {nm:'font_title_cn.ttf', cat:'字体', st:'正常', badges:['auth']},
+  {nm:'hero_knight_02.psd', cat:'图像', st:'待审', badges:['pending'], pending:true},
+  {nm:'map_forest.blend', cat:'3D 模型', st:'锁定', badges:['lock']},
+  {nm:'skill_icon_set.png', cat:'UI', st:'正常', badges:[]},
+  {nm:'dialog_voice_03.wav', cat:'音频', st:'正常', badges:[]},
+  {nm:'params_lv.csv', cat:'配置数据', st:'正常', badges:[]},
+  {nm:'lottie_coin.json', cat:'Lottie', st:'正常', badges:[]},
+  {nm:'misc_readme.txt', cat:'其他', st:'正常', badges:[]}
+];
+function renderGrid(role){
+  const g = document.getElementById('assetGrid');
+  g.innerHTML = '';
+  ASSETS.forEach((a,i)=>{
+    // H4：待审角标仅在具备权限的角色渲染（示意：padmin/admin 看到他人待审；member 只看到自己上传的待审）
+    const canSeePending = (role==='admin'||role==='padmin') || (a.nm==='hero_knight_02.psd' && role==='member');
+    const badges = a.badges.filter(b=>b!=='pending'||canSeePending);
+    const showPendingTag = badges.includes('pending');
+    const el = document.createElement('div');
+    el.className='asset';
+    el.innerHTML = '<div class="thumb">缩略图懒加载<span class="badges">'+badges.map(b=> b==='pending'?'<span class="b pending">待审 '+ (role==='member'?'（我上传）':'') +'</span>' : b==='lock'?'<span class="b lock">锁定 · 阿尔法</span>' : b==='auth'?'<span class="b auth">授权临期</span>':'').join('')+'</span></div>'
+      + '<div class="info"><div class="nm">'+a.nm+'</div><div class="sub"><span class="pill">'+a.cat+'</span>'+(showPendingTag?'<span class="pill warn">待审</span>':'<span class="pill">'+a.st+'</span>')+'</div></div>';
+    el.addEventListener('dblclick', ()=>{ showView('d'); });
+    g.appendChild(el);
+  });
+}
+// 位图示意
+function bitmap(id, ok, fail, total){
+  const w = document.getElementById(id);
+  if(!w) return;
+  let h='';
+  for(let i=0;i<total;i++){
+    h += '<span class="c '+(i<ok?'ok':(i<ok+fail?'retry':''))+'"></span>';
+  }
+  w.innerHTML=h;
+}
+bitmap('bm1', 16, 0, 20);
+bitmap('bm2', 4, 0, 20);
+bitmap('bm3', 10, 2, 20);
+
+function toggleOffline(){ document.getElementById('statusbar').classList.toggle('off'); }
+
+// ---------- P8/P9/I 扩展（16 v1.9） ----------
+function showTab(id){
+  document.querySelectorAll('#v-h .tabpane').forEach(p=>p.classList.toggle('on', p.id===id));
+  document.querySelectorAll('#v-h .tabs .t').forEach(t=>t.classList.toggle('on', t.dataset.t===id));
+}
+function openReview(nm){
+  document.getElementById('rvNm').textContent = nm;
+  document.getElementById('modal-r').classList.add('show');
+}
+function demoErr(id){ document.getElementById(id).classList.toggle('show'); }
+function purgeAsk(nm){
+  document.getElementById('purgeNm').textContent = nm;
+  document.getElementById('modal-purge').classList.add('show');
+}
+
+// 初始渲染
+renderGrid('member');
+switchRole('member');
+</script>
+</body>
+</html>
